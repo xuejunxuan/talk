@@ -110,18 +110,27 @@ tailwind.config = {
 <!-- 欢迎弹窗 -->
 <div id="introModal" class="fixed inset-0 z-[9999] flex items-center justify-center p-4">
   <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" id="introBackdrop"></div>
-  <div class="relative bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-2xl w-full p-8 md:p-10 border border-zinc-200 dark:border-zinc-800 animate-in">
-    <div class="text-center mb-6">
-      <div class="inline-flex items-center justify-center size-16 rounded-full bg-zinc-100 dark:bg-zinc-800 mb-4">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-zinc-600 dark:text-zinc-400">
+  <div id="introDialog" role="dialog" aria-modal="true" aria-label="欢迎提示" class="relative bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl max-w-2xl w-full p-8 md:p-10 border border-zinc-200 dark:border-zinc-800 animate-in">
+    <div id="introHeader" class="text-center mb-6">
+      <div class="intro-icon inline-flex items-center justify-center size-16 rounded-full bg-zinc-100 dark:bg-zinc-800 mb-4">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-zinc-600 dark:text-zinc-400">
           <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
           <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/>
         </svg>
       </div>
     </div>
-    <div id="introContent" class="text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-300 space-y-4 mb-8"></div>
-    <div class="flex justify-center">
-      <button id="introClose" class="px-8 py-2.5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-medium text-sm hover:opacity-90 transition-opacity active:scale-95">
+    <div id="introScrollWrap" class="relative">
+      <div id="introContent" tabindex="0" role="region" aria-label="公告正文，可滚动查看全文" class="text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-300 space-y-4"></div>
+      <div id="introScrollHint" aria-hidden="true">
+        <span class="hint-desktop">向下滚动查看全文</span>
+        <span class="hint-mobile">向下滑动查看全文</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </div>
+    </div>
+    <div id="introActions" class="flex justify-center">
+      <button id="introClose" type="button" class="px-8 py-2.5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-medium text-sm hover:opacity-90 transition-opacity active:scale-95">
         我来康康
       </button>
     </div>

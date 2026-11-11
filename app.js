@@ -270,10 +270,36 @@
   const introModal = document.getElementById('introModal');
   const introClose = document.getElementById('introClose');
   const introBackdrop = document.getElementById('introBackdrop');
+  const introScrollWrap = document.getElementById('introScrollWrap');
+  const introContent = document.getElementById('introContent');
+  if (introModal) document.body.classList.add('intro-open');
   if (introClose) introClose.addEventListener('click', closeIntro);
   if (introBackdrop) introBackdrop.addEventListener('click', closeIntro);
+  document.addEventListener('keydown', (e)=>{
+    if (e.key === 'Escape' && introModal && introModal.style.display !== 'none') closeIntro();
+  });
+  // 正文溢出时显示可向下滚动提示，开始滚动后淡出；尺寸变化后重新判断
+  function updateScrollHint() {
+    if (!introScrollWrap || !introContent || !introModal || introModal.style.display === 'none') return;
+    const scrollable = introContent.scrollHeight - introContent.clientHeight > 16;
+    const atTop = introContent.scrollTop <= 8;
+    introScrollWrap.classList.toggle('has-scroll', scrollable);
+    introScrollWrap.classList.toggle('is-scrolled', !atTop);
+  }
+  if (introScrollWrap && introContent) {
+    introContent.addEventListener('scroll', updateScrollHint, { passive: true });
+    window.addEventListener('resize', updateScrollHint);
+    window.addEventListener('load', updateScrollHint);
+    if (window.ResizeObserver) new ResizeObserver(updateScrollHint).observe(introScrollWrap);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateScrollHint);
+    updateScrollHint();
+    requestAnimationFrame(updateScrollHint);
+    // 兼容样式晚注入导致的高度变化
+    setTimeout(updateScrollHint, 400);
+  }
   function closeIntro() {
     if (!introModal) return;
+    document.body.classList.remove('intro-open');
     introModal.style.opacity = '0';
     introModal.style.transition = 'opacity .3s ease';
     setTimeout(() => introModal.style.display = 'none', 300);
