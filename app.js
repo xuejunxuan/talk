@@ -5,7 +5,8 @@
   const empty = document.getElementById('empty');
   const loader = document.getElementById('loader');
   const photoCount = document.getElementById('photoCount');
-  const photoSize = document.getElementById('photoSize');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const downloadAllText = document.getElementById('downloadAllText');
   const regenBtn = document.getElementById('regenBtn');
 
   // viewer
@@ -38,10 +39,6 @@
     const i = name.lastIndexOf('.');
     return i>0 ? name.slice(0,i) : name;
   }
-  function totalSize() {
-    return photos.reduce((a,b)=>a+b.size,0);
-  }
-
   async function loadManifest() {
     try {
       const res = await fetch('images.json?_=' + Date.now());
@@ -77,12 +74,15 @@
     }
     empty.classList.add('hidden');
     photoCount.textContent = `${photos.length} 张照片`;
-    photoSize.textContent = formatSize(totalSize());
 
     photos.forEach((p, idx) => {
       const item = document.createElement('div');
       item.className = 'masonry-item group';
       item.dataset.index = idx;
+      item.style.setProperty('--i', Math.min(idx, 14));
+      item.setAttribute('role', 'button');
+      item.setAttribute('tabindex', '0');
+      item.setAttribute('aria-label', `查看第 ${idx + 1} 张照片`);
 
       // 用真实图片作为预览，Pixtale 会区分 thumbnail/preview/key，这里静态直接用原图
       // 为了瀑布流高度不跳动，先不固定高度，让图片 natural 高度决定（CSS columns 自动）
@@ -118,6 +118,9 @@
       item.appendChild(img);
       item.appendChild(info);
       item.addEventListener('click', () => openViewer(idx));
+      item.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(idx); }
+      });
       // 长按在移动端显示 hover（抄 Pixtale 的 touchHover）
       let timer = null;
       item.addEventListener('contextmenu', e=>{
@@ -168,6 +171,8 @@
     if (!p) return;
     viewerImg.src = p.src;
     viewerImg.alt = p.name;
+    const placeholder = document.getElementById('viewerPlaceholder');
+    if (placeholder) placeholder.style.backgroundImage = `url("${p.src}")`;
     viewerName.textContent = formatName(p.name);
     viewerMeta.textContent = `${p.type.toUpperCase()} · ${p.width?`${p.width} × ${p.height} · `:''}${formatSize(p.size)}`;
     viewerIndex.textContent = `${currentIndex+1} / ${photos.length}`;
@@ -183,8 +188,13 @@
     photos.forEach((p, idx)=>{
       const div = document.createElement('div');
       div.className = 'thumb' + (idx===currentIndex?' active':'');
+      div.setAttribute('role', 'button');
+      div.setAttribute('tabindex', '0');
+      div.setAttribute('aria-label', `查看第 ${idx + 1} 张照片`);
       div.innerHTML = `<img src="${p.src}" alt="" loading="lazy">`;
-      div.addEventListener('click', ()=>{ currentIndex=idx; rotateDeg=0; viewerImg.style.transform='rotate(0deg)'; renderViewer(); });
+      const select = ()=>{ currentIndex=idx; rotateDeg=0; viewerImg.style.transform='rotate(0deg)'; renderViewer(); };
+      div.addEventListener('click', select);
+      div.addEventListener('keydown', (e)=>{ if (e.key==='Enter' || e.key===' ') { e.preventDefault(); select(); } });
       viewerThumbs.appendChild(div);
     });
   }
@@ -215,6 +225,128 @@
       a.click();
     }
   }
+
+  // 零依赖 ZIP 打包（store 模式；PNG/JPG 本身已压缩，无需二次压缩）
+  const crcTable = (() => {
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      table[i] = c >>> 0;
+    }
+    return table;
+  })();
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function buildZip(entries) {
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+    const dosDate = (((Math.max(now.getFullYear(), 1980) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+    for (const entry of entries) {
+      const name = enc.encode(entry.name);
+      const data = entry.data;
+      const crc = crc32(data);
+      const size = data.length;
+      const local = new Uint8Array(30 + name.length);
+      const lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, name.length, true);
+      lv.setUint16(28, 0, true);
+      local.set(name, 30);
+      localParts.push(local, data);
+
+      const central = new Uint8Array(46 + name.length);
+      const cv = new DataView(central.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, name.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      central.set(name, 46);
+      centralParts.push(central);
+      offset += local.length + size;
+    }
+    const centralSize = centralParts.reduce((sum, p) => sum + p.length, 0);
+    const end = new Uint8Array(22);
+    const ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+    return new Blob([...localParts, ...centralParts, end], { type: 'application/zip' });
+  }
+
+  let downloadingAll = false;
+  async function downloadAll(){
+    if (downloadingAll || !photos.length) return;
+    downloadingAll = true;
+    downloadAllBtn.disabled = true;
+    const total = photos.length;
+    try {
+      const entries = [];
+      for (let i = 0; i < total; i++) {
+        const p = photos[i];
+        downloadAllText.textContent = `打包中 ${i + 1}/${total}`;
+        const res = await fetch(p.src);
+        if (!res.ok) throw new Error('fetch failed: ' + p.src);
+        entries.push({ name: p.name, data: new Uint8Array(await res.arrayBuffer()) });
+      }
+      downloadAllText.textContent = '生成压缩包...';
+      const url = URL.createObjectURL(buildZip(entries));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `photos-${total}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(()=> URL.revokeObjectURL(url), 60000);
+      downloadAllText.textContent = '一键下载';
+    } catch (err) {
+      console.error('打包下载失败', err);
+      downloadAllText.textContent = '下载失败，请重试';
+      setTimeout(()=>{ downloadAllText.textContent = '一键下载'; }, 2500);
+    } finally {
+      downloadingAll = false;
+      downloadAllBtn.disabled = false;
+    }
+  }
+  if (downloadAllBtn) downloadAllBtn.addEventListener('click', downloadAll);
+
+  // 图标按钮补可访问名称
+  [[viewerClose, '关闭查看'], [viewerRotate, '旋转图片'], [viewerDownload, '下载图片'],
+   [viewerFullscreen, '全屏'], [viewerPrev, '上一张'], [viewerNext, '下一张']]
+    .forEach(([el, label]) => { if (el) el.setAttribute('aria-label', label); });
 
   // 事件绑定
   viewerClose.addEventListener('click', closeViewer);

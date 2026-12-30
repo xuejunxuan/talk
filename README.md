@@ -21,7 +21,7 @@ gallery-project/
 所有命令都在项目根目录执行：
 
 ```powershell
-cd "C:\Users\Colin Roc\Documents\GitHub\gallery-project"
+cd .\gallery-project
 ```
 
 或直接在 VS Code 中打开 `gallery-project` 文件夹，打开终端（`Ctrl+``）即在正确目录。

@@ -38,7 +38,10 @@ tailwind.config = {
     <div class="flex items-center gap-2 text-xs text-zinc-500">
       <span id="photoCount">0 张照片</span>
       <span class="size-1 rounded-full bg-zinc-300 dark:bg-zinc-700"></span>
-      <span class="hidden md:inline" id="photoSize">—</span>
+      <button id="downloadAllBtn" type="button" title="打包下载全部照片" class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px] font-medium transition">
+        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        <span id="downloadAllText" aria-live="polite">一键下载</span>
+      </button>
       <button id="regenBtn" title="重新扫描 images.json" class="ml-2 hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-[11px]">重新加载</button>
     </div>
   </div>
